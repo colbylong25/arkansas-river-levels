@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>AR Duck Hunting River Levels (White / Black / Cache)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <style>
+    :root {
+      font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+      color-scheme: light dark;
+      --bg: #0f172a;
+      --card-bg: #111827;
+      --text-main: #e5e7eb;
+      --text-muted: #9ca3af;
+      --accent: #38bdf8;
+      --border: #1f2937;
+      --green: #22c55e;
+      --yellow: #eab308;
+      --orange: #f97316;
+      --red: #ef4444;
+      --purple: #a855f7;
+    }
+
+    body {
+      margin: 0;
+      background: radial-gradient(circle at top, #0b1120, #020617);
+      color: var(--text-main);
+    }
+
+    .page {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 12px 10px 32px;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 12px;
+    }
+
+    header h1 {
+      font-size: 1.3rem;
+      margin: 0 0 4px;
+      letter-spacing: 0.02em;
+    }
+
+    header p {
+      margin: 0;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .updated-at {
+      margin-top: 6px;
+      font-size: 0.72rem;
+      color: var(--text-muted);
+    }
+
+    .river-group {
+      margin-top: 18px;
+    }
+
+    .river-title {
+      font-size: 1rem;
+      font-weight: 600;
+      padding: 6px 10px;
+      border-left: 3px solid var(--accent);
+      background: rgba(15, 23, 42, 0.9);
+      position: sticky;
+      top: 0;
+      z-index: 5;
+      backdrop-filter: blur(10px);
+    }
+
+    .gauges-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .gauge-card {
+      background: linear-gradient(135deg, rgba(15,23,42,0.98), rgba(15,23,42,0.92));
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .gauge-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 4px;
+    }
+
+    .gauge-name {
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+
+    .gauge-code {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: rgba(15,23,42,0.95);
+      border: 1px solid var(--border);
+      font-size: 0.68rem;
+      color: var(--text-muted);
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: var(--green);
+    }
+
+    .gauge-main {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-top: 2px;
+    }
+
+    .metric-block {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .metric-label {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+    }
+
+    .metric-value {
+      font-size: 0.95rem;
+    }
+
+    .metric-value span.small {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      margin-left: 4px;
+    }
+
+    .trend {
+      font-size: 0.7rem;
+    }
+
+    .trend.up { color: var(--green); }
+    .trend.down { color: var(--red); }
+    .trend.flat { color: var(--text-muted); }
+
+    .gauge-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 4px;
+    }
+
+    .time-label {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+    }
+
+    .link {
+      font-size: 0.7rem;
+      color: var(--accent);
+      text-decoration: none;
+    }
+
+    .link:hover {
+      text-decoration: underline;
+    }
+
+    .error {
+      font-size: 0.7rem;
+      color: var(--red);
+    }
+
+    @media (min-width: 640px) {
+      .gauges-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+      }
+    }
+  </style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <h1>White / Black / Cache River Levels – Arkansas</h1>
+    <p>Live NOAA NWPS gauge data, grouped for quick duck-hunting checks.</p>
+    <div class="updated-at" id="pageUpdated"></div>
+  </header>
+
+  <!-- River groups will be injected here -->
+  <div id="riversContainer"></div>
+</div>
+
+<script>
+  // List of rivers and gauges. Add/remove items here if you want to customize.
+  const RIVERS = [
+    {
+      name: "White River",
+      gauges: [
+        { id: "ALLA4", label: "Allison" },
+        { id: "CLRA4", label: "Calico Rock" },
+        { id: "BAGA4", label: "Batesville" },
+        { id: "NPTA4", label: "Newport" },
+        { id: "AUGA4", label: "Augusta" },
+        { id: "GEOA4", label: "Georgetown" },
+        { id: "DSCA4", label: "Des Arc" },
+        { id: "DBGA4", label: "DeValls Bluff" },
+        { id: "CLDA4", label: "Clarendon" },
+        { id: "SCHA4", label: "St. Charles" },
+        { id: "NOGA4", label: "Norrell Lock & Dam" }
+      ]
+    },
+    {
+      name: "Black River",
+      gauges: [
+        { id: "CRGA4", label: "Corning" },
+        { id: "POCA4", label: "Pocahontas" },
+        { id: "BKRA4", label: "Black Rock" },
+        { id: "EFGA4", label: "Elgin Ferry" }
+      ]
+    },
+    {
+      name: "Cache River",
+      gauges: [
+        { id: "EGPA4", label: "near Egypt" },
+        { id: "BSFA4", label: "Brasfield (Hwy 70)" },
+        { id: "PTTA4", label: "Patterson" },
+        { id: "CPCA4", label: "above Cotton Plant" },
+        { id: "LDCA4", label: "above Little Dixie" }
+      ]
+    }
+  ];
+
+  const riversContainer = document.getElementById("riversContainer");
+
+  function createGaugeCard(riverName, gauge) {
+    const card = document.createElement("div");
+    card.className = "gauge-card";
+    card.id = `gauge-${gauge.id}`;
+
+    card.innerHTML = \`
+      <div class="gauge-header">
+        <div>
+          <div class="gauge-name">\${riverName} – \${gauge.label}</div>
+          <div class="gauge-code">\${gauge.id}</div>
+        </div>
+        <div class="status-pill">
+          <span class="status-dot"></span>
+          <span class="status-text">Loading…</span>
+        </div>
+      </div>
+      <div class="gauge-main">
+        <div class="metric-block">
+          <div class="metric-label">Stage</div>
+          <div class="metric-value" data-role="stage">–</div>
+        </div>
+        <div class="metric-block">
+          <div class="metric-label">Flow</div>
+          <div class="metric-value" data-role="flow">–</div>
+        </div>
+        <div class="metric-block">
+          <div class="metric-label">Trend (last reading)</div>
+          <div class="metric-value trend flat" data-role="trend">–</div>
+        </div>
+      </div>
+      <div class="gauge-footer">
+        <div class="time-label" data-role="time">Updated: –</div>
+        <a class="link" href="https://water.noaa.gov/gauges/\${gauge.id.toLowerCase()}" target="_blank" rel="noopener">
+          NOAA detail
+        </a>
+      </div>
+      <div class="error" data-role="error"></div>
+    \`;
+    return card;
+  }
+
+  function buildLayout() {
+    RIVERS.forEach(river => {
+      const section = document.createElement("section");
+      section.className = "river-group";
+
+      const title = document.createElement("div");
+      title.className = "river-title";
+      title.textContent = river.name;
+      section.appendChild(title);
+
+      const grid = document.createElement("div");
+      grid.className = "gauges-grid";
+
+      river.gauges.forEach(g => {
+        const card = createGaugeCard(river.name, g);
+        grid.appendChild(card);
+        fetchGaugeData(g.id, card);
+      });
+
+      section.appendChild(grid);
+      riversContainer.appendChild(section);
+    });
+
+    const updated = new Date();
+    document.getElementById("pageUpdated").textContent =
+      "Page load (local time): " + updated.toLocaleString();
+  }
+
+  // Helper to safely pull the latest observed stage/flow from NWPS stageflow JSON.
+  function parseStageflow(json) {
+    const result = {
+      latestStage: null,
+      latestFlow: null,
+      latestTime: null,
+      prevStage: null
+    };
+
+    if (!json || !json.observed) return result;
+
+    const series = Array.isArray(json.observed.series)
+      ? json.observed.series[0]
+      : json.observed.series;
+
+    if (!series || !Array.isArray(series.values) || series.values.length === 0) {
+      const values = Array.isArray(json.observed.values) ? json.observed.values : [];
+      if (values.length === 0) return result;
+    }
+
+    const values = series && Array.isArray(series.values)
+      ? series.values
+      : (Array.isArray(json.observed.values) ? json.observed.values : []);
+
+    if (values.length === 0) return result;
+
+    const last = values[values.length - 1];
+    const prev = values.length > 1 ? values[values.length - 2] : null;
+
+    const getStage = v => (
+      v == null ? null :
+      (typeof v.stage === "number" ? v.stage :
+       typeof v.primary === "number" ? v.primary :
+       typeof v.level === "number" ? v.level :
+       null)
+    );
+
+    const getFlow = v => (
+      v == null ? null :
+      (typeof v.flow === "number" ? v.flow :
+       typeof v.secondary === "number" ? v.secondary :
+       null)
+    );
+
+    result.latestStage = getStage(last);
+    result.latestFlow = getFlow(last);
+    result.latestTime = last.validTime || last.valid_time || last.time || null;
+    result.prevStage = prev ? getStage(prev) : null;
+
+    return result;
+  }
+
+  async function fetchGaugeData(id, card) {
+    const stageEl = card.querySelector('[data-role="stage"]');
+    const flowEl = card.querySelector('[data-role="flow"]');
+    const trendEl = card.querySelector('[data-role="trend"]');
+    const timeEl = card.querySelector('[data-role="time"]');
+    const statusText = card.querySelector('.status-text');
+    const statusDot = card.querySelector('.status-dot');
+    const errorEl = card.querySelector('[data-role="error"]');
+
+    const apiUrl = \`https://api.water.noaa.gov/nwps/v1/gauges/\${id}/stageflow\`;
+
+    try {
+      const resp = await fetch(apiUrl);
+      if (!resp.ok) {
+        throw new Error(\`HTTP \${resp.status}\`);
+      }
+      const data = await resp.json();
+      const parsed = parseStageflow(data);
+
+      if (parsed.latestStage == null) {
+        throw new Error("No recent stage data");
+      }
+
+      stageEl.textContent = parsed.latestStage.toFixed(2) + " ft";
+
+      if (parsed.latestFlow != null) {
+        flowEl.textContent = parsed.latestFlow.toFixed(0);
+        const span = document.createElement("span");
+        span.className = "small";
+        span.textContent = "flow";
+        flowEl.appendChild(span);
+      } else {
+        flowEl.textContent = "—";
+      }
+
+      if (parsed.prevStage != null) {
+        const diff = parsed.latestStage - parsed.prevStage;
+        const absDiff = Math.abs(diff);
+        let label, clazz;
+        if (absDiff < 0.01) {
+          label = "steady";
+          clazz = "flat";
+        } else if (diff > 0) {
+          label = \`rising (+\${absDiff.toFixed(2)} ft)\`;
+          clazz = "up";
+        } else {
+          label = \`falling (-\${absDiff.toFixed(2)} ft)\`;
+          clazz = "down";
+        }
+        trendEl.textContent = label;
+        trendEl.classList.remove("up", "down", "flat");
+        trendEl.classList.add(clazz);
+      } else {
+        trendEl.textContent = "n/a";
+        trendEl.classList.add("flat");
+      }
+
+      if (parsed.latestTime) {
+        const t = new Date(parsed.latestTime);
+        timeEl.textContent = "Updated: " + (isNaN(t) ? parsed.latestTime : t.toLocaleString());
+      } else {
+        timeEl.textContent = "Updated: (time unavailable)";
+      }
+
+      statusText.textContent = "OK";
+      statusDot.style.background = "var(--green)";
+      errorEl.textContent = "";
+    } catch (err) {
+      console.error(\`Gauge \${id} error:\`, err);
+      statusText.textContent = "No data";
+      statusDot.style.background = "var(--red)";
+      stageEl.textContent = "—";
+      flowEl.textContent = "—";
+      trendEl.textContent = "n/a";
+      trendEl.classList.add("flat");
+      timeEl.textContent = "Updated: error";
+      errorEl.textContent = "Could not load data (" + err.message + ")";
+    }
+  }
+
+  buildLayout();
+</script>
+</body>
+</html>
